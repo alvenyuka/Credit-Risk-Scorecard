@@ -12,20 +12,21 @@ A points-based score that estimates each applicant's probability of default and 
 
 A lender approves or declines each loan application. Approving someone who later defaults loses much of the amount lent; declining someone who would have repaid loses the profit on a good loan. In many countries a declined applicant is also owed a reason, which a scorecard gives directly, one line per characteristic.
 
-A scorecard handles this by giving each applicant points for each characteristic on the application, such as the external credit score band or the education level, and adding them up. A low total means higher risk, and the points show where the applicant lost ground. The question is how much credit loss such a fully explainable score removes, and what its readability costs against a stronger black-box model.
+A scorecard gives each applicant points for each characteristic on the application, such as the external credit score band or the education level, and adds them up. A low total means higher risk, and the points show where the applicant lost ground. My goal was to build one from the raw tables and answer the four questions below.
 
 Data: the Home Credit Default Risk dataset from Kaggle, 307,511 applications with a known outcome (8.1% defaulted) across 8 linked tables (7 are used in the model: the application table and six history tables).
 
-## Results
+## The questions and what I found
 
-All figures are measured on a random 20% of applicants (61,503) that was held back and never used to fit the model. Sources: `outputs/results.json`, `outputs/business_impact.json`, `outputs/challengers.json`.
+All figures are measured on a random 20% of applicants (61,503) held back and never used to fit the model. Sources: `outputs/results.json`, `outputs/business_impact.json`, `outputs/challengers.json`.
 
-- **The score ranks risk well.** AUC 0.754: pick one applicant who defaulted and one who repaid at random, and the score puts the defaulter lower about 75% of the time (95% bootstrap interval 0.747 to 0.761: the range the AUC falls in 95% of the time when the holdout is resampled repeatedly).
-- **Defaults concentrate at the bottom.** The lowest-scoring tenth of applicants defaulted 26.4% of the time, the highest-scoring tenth 1.3%.
-- **Approving only the top 80% cuts credit losses by 47%.** That costs turning away 17.2% of the borrowers who would have repaid.
-- **The score doubles as a probability.** Predicted and observed default rates agree within 0.4 percentage points in every tenth of applicants.
-- **Readability has a price.** LightGBM, a tree-based model that is hard to explain, reaches AUC 0.781 on the same applicants, 0.027 above the scorecard's 0.754 (step 11 gives the details).
-- **Most of the ranking is already in the application data.** An ordinary logistic regression on the application table alone reaches AUC 0.7467 on the same holdout, 0.007 below the scorecard's 0.7540 (95% paired bootstrap interval 0.005 to 0.010). The four strongest characteristics by information value are the three external credit scores in the application table (third-party models) and their average, so the history tables add little ranking power. The case for the scorecard is a reason for every decline, fixed points per answer and control over which characteristics enter (fair lending), not better ranking.
+**1. Can a score anyone can read still tell good borrowers from bad ones?** Yes. AUC 0.754: pick one applicant who defaulted and one who repaid at random, and the score puts the defaulter lower about 75% of the time (95% bootstrap interval 0.747 to 0.761). The lowest-scoring tenth defaulted 26.4% of the time, the highest-scoring tenth 1.3%, and predicted and observed default rates agree within 0.4 percentage points in every tenth. Steps 3 to 9.
+
+**2. How much credit loss does it remove?** Approving only the top 80% of applicants cuts credit losses by 47%, at the cost of turning away 17.2% of borrowers who would have repaid. The money table below prices each cut-off. Step 10.
+
+**3. What does readability cost against a black-box model?** LightGBM, a tree-based model that is hard to explain, reaches AUC 0.781 on the same applicants, 0.027 above the scorecard. Step 11.
+
+**4. Do the six history tables earn their place?** Barely. A plain logistic regression on the application table alone reaches AUC 0.7467, 0.007 below the scorecard's 0.7540 (paired bootstrap interval 0.005 to 0.010), because the strongest characteristics are the external credit scores already in that table. The case for the scorecard is a reason for every decline, fixed points per answer and control over which characteristics enter (fair lending), not better ranking. Steps 2 and 5.
 
 Try it: the [live case study](https://credit-risk-alven.vercel.app) has an approval-policy explorer and a "Score an applicant" calculator that adds up the points for all 32 characteristics. It reads the same output files (`demo/README.md`).
 
@@ -55,7 +56,7 @@ The right cut-off weighs the profit on a good loan against the loss on a bad one
 
 ## How I built it
 
-The steps follow the order of the work: start simple, add one idea at a time. The week-by-week record, mistakes included, is in [`notes/`](notes/README.md).
+The steps follow the order of the work: start simple, add one idea at a time. The notebook walks through the same steps with every output shown: [open it in nbviewer](https://nbviewer.org/github/alvenyuka/Credit-Risk-Scorecard/blob/main/Credit_Risk_Scorecard.ipynb). The week-by-week record, mistakes included, is in [`notes/`](notes/README.md).
 
 1. **Check the target and the odd values.** `src/io_raw.py` loads the application table. Only 8.1% of applicants defaulted, so plain accuracy would mislead (approving everyone is 91.9% "accurate"). I judge models by AUC instead. One field, `DAYS_EMPLOYED`, holds 365,243 days (about 1,000 years) for pensioners and the unemployed. I found it in the summary statistics and set it to missing (`src/baseline_features.py`).
 
@@ -147,7 +148,7 @@ python src/business_impact.py     # money table and policy charts
 python src/challengers.py         # coarse classing and LightGBM comparison (about 15 minutes)
 ```
 
-The notebook `Credit_Risk_Scorecard.ipynb` rebuilds the model step by step (Prepare Data, Build Model, Communicate Results) from the raw CSVs: each small commented cell works one calculation by hand, checks it against the tested function in `src/` and ends with a "Check your work" assert; figures are checked against `outputs/results.json`. Edit `build_notebook.py`, not the notebook. Figures here come from the run of 2026-10-19 (commit `e683632`), which gave the same results as the earlier run of 2026-10-06.
+The notebook `Credit_Risk_Scorecard.ipynb` rebuilds the model from the raw CSVs: each cell works one calculation by hand, checks it against the tested function in `src/` and ends with an assert. Edit `build_notebook.py`, not the notebook. Figures here come from the run of 2026-10-19 (commit `e683632`), which gave the same results as the earlier run of 2026-10-06.
 
 ## Project structure
 

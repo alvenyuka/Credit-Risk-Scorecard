@@ -192,17 +192,25 @@ def expected_numbers():
             fixed("7", "tables the model uses")]
     # Results
     seq += [fixed("20", "holdout share of the split"), result(n_holdout)]
-    seq += [result(auc), result(f"{m['val_auc'] * 100:.0f}"),   # "about 75% of the time"
-            fixed("95", "interval level"), result(f"{low:.3f}"), result(f"{high:.3f}"),
-            fixed("95", "interval level")]
+    # Question 1: ranking, the top and bottom tenths, calibration, then the steps that answer it
+    seq += [fixed("1", "question number"),
+            result(auc), result(f"{m['val_auc'] * 100:.0f}"),   # "about 75% of the time"
+            fixed("95", "interval level"), result(f"{low:.3f}"), result(f"{high:.3f}")]
     seq += [result(lowest), result(highest)]
-    seq += [result(f"{p80['approval_rate']:.0%}".rstrip("%")), result(f"{p80['loss_avoided_pct']:.0%}".rstrip("%")),
-            result(pct(p80["good_borrowers_declined_pct"]))]
     seq += [result(f"{m['calibration_max_abs_gap'] * 100:.1f}")]
-    seq += [result(f"{lightgbm:.3f}"), result(f"{lightgbm - m['val_auc']:.3f}"), result(auc),
+    seq += [fixed("3", "step number"), fixed("9", "step number")]
+    # Question 2: the 80% approval policy
+    seq += [fixed("2", "question number"),
+            result(f"{p80['approval_rate']:.0%}".rstrip("%")), result(f"{p80['loss_avoided_pct']:.0%}".rstrip("%")),
+            result(pct(p80["good_borrowers_declined_pct"])), fixed("10", "step number")]
+    # Question 3: the price of readability
+    seq += [fixed("3", "question number"), result(f"{lightgbm:.3f}"), result(f"{lightgbm - m['val_auc']:.3f}"),
             fixed("11", "step number")]
-    seq += [baseline, result(f"{NOTEBOOK_RUN['auc_lift_over_benchmark']:.3f}"), result(auc4),
-            fixed("95", "interval level"), result(f"{lift_lo:.3f}"), result(f"{lift_hi:.3f}")]
+    # Question 4: the application-only benchmark
+    seq += [fixed("4", "question number"),
+            baseline, result(f"{NOTEBOOK_RUN['auc_lift_over_benchmark']:.3f}"), result(auc4),
+            result(f"{lift_lo:.3f}"), result(f"{lift_hi:.3f}"),
+            fixed("2", "step number"), fixed("5", "step number")]
     seq += [result(str(m["n_features_kept"]))]                   # demo line
     # Measures table
     seq += [result(n_holdout)]
@@ -347,11 +355,11 @@ def test_headline_sentences():
     m = METRICS
     low, high = m["val_auc_ci95_bootstrap"]
     assert f"{m['val_auc']:.3f}" == "0.754" and f"{m['val_ks']:.3f}" == "0.381"
-    assert_readme_says(f"**The score ranks risk well.** AUC {m['val_auc']:.3f}: pick one")
-    assert_readme_says(f"(95% bootstrap interval {low:.3f} to {high:.3f}:")
+    assert_readme_says(f"bad ones?** Yes. AUC {m['val_auc']:.3f}: pick one")
+    assert_readme_says(f"(95% bootstrap interval {low:.3f} to {high:.3f}).")
     row = policy_at(0.8)
     assert f"{row['loss_avoided_pct']:.0%}" == "47%"
-    assert_readme_says(f"**Approving only the top 80% cuts credit losses by {row['loss_avoided_pct']:.0%}.**")
+    assert_readme_says(f"remove?** Approving only the top 80% of applicants cuts credit losses by {row['loss_avoided_pct']:.0%},")
     assert_readme_says(f"| AUC | {m['val_auc']:.3f} |")
     assert_readme_says(f"| KS | {m['val_ks']:.3f} |")
 
