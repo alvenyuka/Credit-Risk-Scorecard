@@ -12,7 +12,7 @@ A points-based score that estimates each applicant's probability of default and 
 
 A lender approves or declines each loan application. Approving someone who later defaults loses much of the amount lent; declining someone who would have repaid loses the profit on a good loan. In many countries a declined applicant is also owed a reason, which a scorecard gives directly, one line per characteristic.
 
-A scorecard gives each applicant points for each characteristic on the application, such as the external credit score band or the education level, and adds them up. A low total means higher risk, and the points show where the applicant lost ground. My goal was to build one from the raw tables and answer the four questions below.
+A scorecard gives each applicant points for each characteristic on the application, such as the external credit score band or the education level, and adds them up. A low total means higher risk, and the points show where the applicant lost ground. I built one from the raw tables; the four questions below are the ones a credit committee would ask of it.
 
 Data: the Home Credit Default Risk dataset from Kaggle, 307,511 applications with a known outcome (8.1% defaulted) across 8 linked tables (7 are used in the model: the application table and six history tables).
 
@@ -26,7 +26,7 @@ All figures are measured on a random 20% of applicants (61,503) held back and ne
 
 **3. What does readability cost against a black-box model?** LightGBM, a tree-based model that is hard to explain, reaches AUC 0.781 on the same applicants, 0.027 above the scorecard. Step 11.
 
-**4. Do the six history tables earn their place?** Barely. A plain logistic regression on the application table alone reaches AUC 0.7467, 0.007 below the scorecard's 0.7540 (paired bootstrap interval 0.005 to 0.010), because the strongest characteristics are the external credit scores already in that table. The case for the scorecard is a reason for every decline, fixed points per answer and control over which characteristics enter (fair lending), not better ranking. Steps 2 and 5.
+**4. Does the full build rank better than a plain model on the application table alone?** Only slightly. A plain logistic regression on the application table alone reaches AUC 0.7467, 0.007 below the scorecard's 0.7540 (95% paired bootstrap interval 0.005 to 0.010). This compares the whole build with a simpler one, so it does not isolate the history tables, but the strongest characteristics, the external credit scores, are already in the application table. The case for the scorecard is a reason for every decline, fixed points per answer and control over which characteristics enter (fair lending), not better ranking. Steps 2 and 5.
 
 Try it: the [live case study](https://credit-risk-alven.vercel.app) has an approval-policy explorer and a "Score an applicant" calculator that adds up the points for all 32 characteristics. It reads the same output files (`demo/README.md`).
 

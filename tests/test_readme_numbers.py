@@ -209,7 +209,7 @@ def expected_numbers():
     # Question 4: the application-only benchmark
     seq += [fixed("4", "question number"),
             baseline, result(f"{NOTEBOOK_RUN['auc_lift_over_benchmark']:.3f}"), result(auc4),
-            result(f"{lift_lo:.3f}"), result(f"{lift_hi:.3f}"),
+            fixed("95", "interval level"), result(f"{lift_lo:.3f}"), result(f"{lift_hi:.3f}"),
             fixed("2", "step number"), fixed("5", "step number")]
     seq += [result(str(m["n_features_kept"]))]                   # demo line
     # Measures table
