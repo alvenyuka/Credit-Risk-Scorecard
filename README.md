@@ -60,9 +60,9 @@ Each line is a decision I made, the option I turned down, and why.
 
 - **A points scorecard, not a black-box model.** A declined applicant is owed a reason, and a scorecard gives one line per characteristic. The third question prices what that costs in ranking.
 - **AUC as the measure, not accuracy.** Defaults are rare, so approving everyone already looks accurate. AUC asks whether the score ranks defaulters below repayers.
-- **Missing values in their own bin, not filled in.** "No bureau record" can itself say something about risk, so it earns its own points.
-- **Sex and marital status left out from the start, not only tested.** They are prohibited bases for credit decisions under the US Equal Credit Opportunity Act, and a test fails if either is reintroduced.
-- **Coarse classing adopted under a rule set beforehand, not judged on the holdout.** The rule was fixed before the comparison and run on a validation slice, so the holdout stayed unseen.
+- **Missing values in their own bin, not filled in.** "No bureau record" can itself say something about risk, so it gets its own points.
+- **Sex and marital status excluded, not only tested.** They are prohibited bases for credit decisions under the US Equal Credit Opportunity Act. An early build used them; I removed them, and a test now fails if either comes back.
+- **Coarse classing adopted under a rule set beforehand, not judged on the holdout.** The rule was fixed before the comparison and run on a validation slice, so the holdout was scored only after the decision was made.
 
 ## How I built it
 
