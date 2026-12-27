@@ -54,6 +54,16 @@ The right cut-off weighs the profit on a good loan against the loss on a bad one
 
 *Loss falls fastest between approving everyone and approving 80%. After that each step declines more good borrowers for less loss removed.*
 
+## Choices I made
+
+Each line is a decision I made, the option I turned down, and why.
+
+- **A points scorecard, not a black-box model.** A declined applicant is owed a reason, and a scorecard gives one line per characteristic. The third question prices what that costs in ranking.
+- **AUC as the measure, not accuracy.** Defaults are rare, so approving everyone already looks accurate. AUC asks whether the score ranks defaulters below repayers.
+- **Missing values in their own bin, not filled in.** "No bureau record" can itself say something about risk, so it earns its own points.
+- **Sex and marital status left out from the start, not only tested.** They are prohibited bases for credit decisions under the US Equal Credit Opportunity Act, and a test fails if either is reintroduced.
+- **Coarse classing adopted under a rule set beforehand, not judged on the holdout.** The rule was fixed before the comparison and run on a validation slice, so the holdout stayed unseen.
+
 ## How I built it
 
 The steps follow the order of the work: start simple, add one idea at a time. The notebook walks through the same steps with every output shown: [open it in nbviewer](https://nbviewer.org/github/alvenyuka/Credit-Risk-Scorecard/blob/main/Credit_Risk_Scorecard.ipynb). The week-by-week record, mistakes included, is in [`notes/`](notes/README.md).
@@ -66,7 +76,7 @@ The steps follow the order of the work: start simple, add one idea at a time. Th
 
 2. **A simple baseline.** `src/baseline_model.py` fits an ordinary logistic regression (a model that turns weighted inputs into a probability) on the application table only. On the same holdout it reaches AUC 0.7467, printed by the notebook (`application-only benchmark AUC`). My August 2026 build log recorded 0.7487 for an earlier run (`notes/week6_log.md`) that was not kept. Every later step has to beat this.
 
-3. **Bin each characteristic and replace it with Weight of Evidence.** Weight of Evidence (WoE) compares, for one group of applicants (a bin), its share of all repayers with its share of all defaulters, on a log scale. Positive means safer than average, negative means riskier. Numeric characteristics are first cut into ten bins of equal size, text characteristics get one bin per level, and missing values get their own bin because "no bureau record" can carry information. Code: `src/woe_iv.py`.
+3. **Bin each characteristic and replace it with Weight of Evidence.** Weight of Evidence (WoE) compares, for one group of applicants (a bin), its share of all repayers with its share of all defaulters, on a log scale. Positive means safer than average, negative means riskier. Numeric characteristics are first cut into ten bins of equal size, text characteristics get one bin per level, and missing values get their own bin. Code: `src/woe_iv.py`.
 
    ![Weight of Evidence by bin of the external credit score average: negative for low scores, rising to positive for high scores](figs/woe_ext_source_mean.png)
 
@@ -85,7 +95,7 @@ The steps follow the order of the work: start simple, add one idea at a time. Th
    - **Correlation gate.** Of any two characteristics correlated above 0.9 (they say the same thing), keep the one with the higher IV. This leaves 47.
    - **Sign gate.** In a scorecard every characteristic should give more points to its safer bins. A positive model coefficient on WoE does the reverse. Any characteristic that turns positive is removed and the model refitted. This leaves 32, and every remaining coefficient is negative.
 
-   Sex and marital status are never candidates: they are prohibited bases for credit decisions under the US Equal Credit Opportunity Act. A test fails if either is reintroduced. Adding both back would raise AUC only from 0.7540 to 0.7553 (`prohibited_basis_ablation` in `results.json`).
+   Adding sex and marital status back would raise AUC only from 0.7540 to 0.7553 (`prohibited_basis_ablation` in `results.json`).
 
 7. **Logistic regression written from scratch.** `src/from_scratch_lr.py` fits the model by gradient descent (repeated small steps downhill on the error). On the final model its predictions correlate with scikit-learn's at 0.999999 and the largest coefficient difference is 0.0023 (`results.json`). The AUC, KS, Gini and PSI functions in `src/metrics_scratch.py` are checked against scikit-learn and scipy in `tests/`.
 
