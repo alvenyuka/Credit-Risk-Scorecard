@@ -47,9 +47,9 @@ The [notebook](https://nbviewer.org/github/alvenyuka/Credit-Risk-Scorecard/blob/
 
 ## Choices I made
 
-- I built a scorecard even though another model is slightly more accurate, because every decline has to come with a reason.
-- Sex and marital status are left out completely. US lending law does not allow them in credit decisions.
-- A missing answer gets its own points. Having no credit record can itself say something about risk, so I did not want to guess a value.
+- **I built a scorecard instead of using the most accurate model.** The accuracy I gave up is small, and every decline comes with a reason.
+- **Sex and marital status are not used at all.** US lending law does not allow them in credit decisions.
+- **A missing answer gets its own points rather than a guessed value.** Having no credit record can itself say something about risk.
 
 ## Limits
 
