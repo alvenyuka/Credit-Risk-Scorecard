@@ -18,7 +18,7 @@ Start with [`Credit_Risk_Scorecard.ipynb`](../Credit_Risk_Scorecard.ipynb). It r
 the full 307,511-applicant dataset end to end in the order a scorecard is
 developed and reviewed (data and sample design, benchmarks, characteristic
 analysis, variable selection, model fit, scaling, validation, strategy), one
-small step at a time, with "Check" assertions after the steps that matter. It computes Weight of Evidence by hand, applies
+small step at a time. It computes Weight of Evidence by hand, applies
 the three feature gates one at a time, converts the model to points, and asserts
 that this step-by-step build equals the tested pipeline. Its last cell checks that
 every figure it shows equals `outputs/results.json`.
@@ -81,8 +81,7 @@ outputs/
   results.json                every headline number, written by the code
   business_impact.json        approval-policy table with its assumptions
   scorecard_points.json       the points table: every bin of every kept feature
-figures/                      charts drawn from the current model
-figs/                         the notebook's exploratory and diagnostic charts, written by build_notebook.py
+figures/                      every chart, drawn by the scripts and by the notebook
 demo/                         the live case-study page; its embedded figures are generated from outputs/
 .github/workflows/ci.yml      runs the tests on every push
 ```
@@ -146,11 +145,9 @@ LightGBM benchmark and calibration figures. It was replaced by this smaller
 rebuild, which keeps every statistic implemented and tested in `src/`; the old
 pipeline remains in the git history.
 
-`figs/` and `output/demo_applicants.json` belong to that earlier pipeline. They are
-kept because the demo at [credit-risk-alven.vercel.app](https://credit-risk-alven.vercel.app)
-reads them from this repo; they do not describe the current model. The current
-model's charts are in `figures/`, drawn from the same run that writes
-`outputs/results.json`.
+The charts in `figures/` come from the current model. The demo at
+[credit-risk-alven.vercel.app](https://credit-risk-alven.vercel.app) carries its own copy of the
+numbers and charts, so it does not read this repo.
 
 The entry points were renamed from `week7_run.py`, `week8_run.py` and
 `week8_full.py` to `woe_baseline.py`, `fit_model.py` and `run_pipeline.py`; older

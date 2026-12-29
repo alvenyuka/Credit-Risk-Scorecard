@@ -28,7 +28,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-README = (ROOT / "README.md").read_text(encoding="utf-8")
+# The full write-up; the short README.md is checked by the last test
+README = (ROOT / "docs" / "TECHNICAL_NOTES.md").read_text(encoding="utf-8")
 
 
 def load_json(name):
@@ -416,3 +417,37 @@ def test_readme_test_count_matches_tests_folder():
     actual = count_test_functions()
     for number in stated:
         assert int(number) == actual, f"README says {number} tests, tests/ holds {actual}"
+
+
+def test_every_number_on_the_front_page_is_in_the_technical_notes():
+    # README.md is the short version. Its numbers must all appear in the notes,
+    # which the other tests check against the results files.
+    pattern = re.compile(r"\d[\d,]*(?:\.\d+)?")
+    front_page = (ROOT / "README.md").read_text(encoding="utf-8")
+    notes = (ROOT / "docs" / "TECHNICAL_NOTES.md").read_text(encoding="utf-8")
+    front_page = re.sub(r"\]\([^)]*\)", "]", front_page)
+    front_page = re.sub(r"(?m)^\s*\d+\. ", "", front_page)
+    in_notes = set()
+    for number in pattern.findall(notes):
+        in_notes.add(number.rstrip(","))
+    missing = []
+    for number in pattern.findall(front_page):
+        if number.rstrip(",") not in in_notes:
+            missing.append(number)
+    assert not missing, f"README.md has numbers the technical notes do not: {missing}"
+
+    # The headline sentences are tied to the results themselves
+    top_80 = policy_at(0.8)
+    headlines = [
+        f"I kept {METRICS['n_validation_rows']:,} applicants aside",
+        f"credit losses would fall by {top_80['loss_avoided_pct']:.0%}",
+        f"{top_80['good_borrowers_declined_pct']:.1%} of the people who would have repaid",
+        f"{METRICS['val_auc']:.3f} for my scorecard",
+    ]
+    for rate in (0.9, 0.8, 0.7):
+        row = policy_at(rate)
+        headlines.append(f"| Top {rate:.0%} | {row['default_rate_approved']:.1%} | {row['loss_avoided_pct']:.0%} | "
+                         f"{row['good_borrowers_declined_pct']:.1%} |")
+    flat = " ".join(front_page.split())
+    for sentence in headlines:
+        assert sentence in flat, f"README.md does not say: {sentence}"
