@@ -9,6 +9,13 @@ tag is created when the pull request that carries it is merged.
 
 ## [Unreleased]
 
+### Changed
+
+- `README.md` is a short plain-English front page. The previous README is now `docs/TECHNICAL_NOTES.md`.
+- The notebook opens by inspecting and cleaning the raw table, with a table of what was found, what was done and
+  why. It is shorter: 198 cells instead of 279. No model figure changes.
+- All charts are in `figures/`; the separate `figs/` folder is gone.
+
 ## [1.1.0] - 2026-10-24
 
 The notebook becomes a guided build a newcomer can follow cell by cell. No
