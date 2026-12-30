@@ -298,7 +298,10 @@ def expected_numbers():
             for level in characteristic["bins"]:
                 education[level["bin"]] = level["points"]
     against_higher = education["Higher education"] - (education["Academic degree"] - reasons[1]["points"])
-    seq += [result(f"{reasons[1]['points']:.1f}"), result(f"{against_higher:.1f}")]
+    # The README says education would then drop out of the top three reasons
+    assert against_higher < reasons[2]["points"]
+    printed_line = f"education against higher education: {against_higher:.1f} points"
+    seq += [result(f"{reasons[1]['points']:.1f}"), from_notebook(f"{against_higher:.1f}", printed_line)]
     seq += [fixed("9", "IFRS 9")]
     # How to run: provenance of the committed outputs
     seq += [fixed("2026-10-19", "date of the run that wrote outputs/results.json; checked below"),

@@ -60,8 +60,8 @@ The external scores do most of the work. My scorecard adds a little accuracy and
 
 - Every loan in the data had been approved, so new applicants could behave differently.
 - There are no dates, so I could not test on a later period.
-- The savings count losses on bad loans only, not the interest earned on good ones.
-- The 43.1 points for education are measured against a group of only 124 people. Against higher education it would be 14.9, and only the third reason.
+- The savings count losses on bad loans only, not the interest earned on good ones. The chart assumes the lender loses 45% of every defaulted loan (the "LGD" in its title). A different share would change the amounts, not the percentages.
+- The 43.1 points for education are measured against a group of only 124 people. Against higher education it would be 14.9, and would not make the top three reasons.
 - Nobody publishes how the external scores are made. Education and occupation could also hide bias I have not tested for.
 
 <a name="reproduce"></a>

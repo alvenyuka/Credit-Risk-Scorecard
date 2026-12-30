@@ -321,6 +321,7 @@ cell runs the three tests and the fit, and takes about three minutes.
 
 code("""
 from run_pipeline import build_validation_scores, summarise
+from scorecard import reason_codes
 
 result, scorecard, X_test, y_test, scores = build_validation_scores(full, verbose=False)
 kept = result["kept_cols"]
@@ -543,18 +544,24 @@ Now one decline, with its reasons.
 code("""
 declined = summary["example_declined_applicant"]
 print(f"one applicant scored {declined['score']:.0f}, below the {declined['cut_off_score_at_80pct_approval']:.1f} needed at 80% approval")
-for reason in declined["reasons_points_below_best_bin"]:
-    print(f"  lost {reason['points']:.1f} points on {reason['feature']}")
+all_reasons = reason_codes(X_test.loc[declined["holdout_row"]], scorecard, top_n=8)
+for feature, points_lost in all_reasons:
+    print(f"  lost {points_lost:.1f} points on {feature}")
+
+# The same applicant's education, measured against higher education instead of an academic degree
+education_points = scorecard["points_tables"]["NAME_EDUCATION_TYPE"]
+own_education = X_test.loc[declined["holdout_row"], "NAME_EDUCATION_TYPE"]
+print(f"education against higher education: {education_points['Higher education'] - education_points[own_education]:.1f} points")
 """)
 
 md("""
 At 80% approval, the lender avoids 47% of its losses and turns away 17.2% of good customers. Whether that is a good trade depends on
 what a good customer earns the lender, which this data does not say.
 
-The reasons for the declined applicant come straight from the points. The biggest one is "your third external score is low", and
+The customer would be given the top three reasons, and they come straight from the points. The biggest one is "your third external score is low", and
 neither the lender nor the customer can see inside that score. The second is measured
 against that tiny academic-degree group. Against higher education it would be 14.9 points
-and drop to third place. Before real use I would merge the two groups.
+and fall out of the top three. Before real use I would merge the two groups.
 
 ## What I would tell the lender
 
