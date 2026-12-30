@@ -167,7 +167,8 @@ def expected_numbers():
     auc4 = f"{m['val_auc']:.4f}"
     ks = f"{m['val_ks']:.3f}"
     low, high = m["val_auc_ci95_bootstrap"]
-    n_holdout = f"{m['n_validation_rows']:,}"
+    n_all = m["n_validation_rows"]
+    n_holdout = f"{n_all:,}"
     bad_rate = pct(m["train_bad_rate"])
     good_rate = pct(1 - m["train_bad_rate"])
     lowest = pct(m["default_rate_lowest_decile"])
@@ -186,33 +187,9 @@ def expected_numbers():
     placeholder = from_notebook("365,243", "365243")
 
     seq = []
-    # Opening and data line
-    seq += [rows]
-    seq += [result(lowest), result(highest)]                     # hero image description
-    seq += [rows, result(bad_rate), fixed("8", "tables in the Kaggle download"),
-            fixed("7", "tables the model uses")]
     # Results
-    seq += [fixed("20", "holdout share of the split"), result(n_holdout)]
-    # Question 1: ranking, the top and bottom tenths, calibration, then the steps that answer it
-    seq += [fixed("1", "question number"),
-            result(auc), result(f"{m['val_auc'] * 100:.0f}"),   # "about 75% of the time"
-            fixed("95", "interval level"), result(f"{low:.3f}"), result(f"{high:.3f}")]
-    seq += [result(lowest), result(highest)]
-    seq += [result(f"{m['calibration_max_abs_gap'] * 100:.1f}")]
-    seq += [fixed("3", "step number"), fixed("9", "step number")]
-    # Question 2: the 80% approval policy
-    seq += [fixed("2", "question number"),
-            result(f"{p80['approval_rate']:.0%}".rstrip("%")), result(f"{p80['loss_avoided_pct']:.0%}".rstrip("%")),
-            result(pct(p80["good_borrowers_declined_pct"])), fixed("10", "step number")]
-    # Question 3: the price of readability
-    seq += [fixed("3", "question number"), result(f"{lightgbm:.3f}"), result(f"{lightgbm - m['val_auc']:.3f}"),
-            fixed("11", "step number")]
-    # Question 4: the application-only benchmark
-    seq += [fixed("4", "question number"),
-            baseline, result(f"{NOTEBOOK_RUN['auc_lift_over_benchmark']:.3f}"), result(auc4),
-            fixed("95", "interval level"), result(f"{lift_lo:.3f}"), result(f"{lift_hi:.3f}"),
-            fixed("2", "step number"), fixed("5", "step number")]
-    seq += [result(str(m["n_features_kept"]))]                   # demo line
+    seq += [fixed("20", "holdout share of the split"), fixed("95", "interval level"),
+            result(f"{low:.3f}"), result(f"{high:.3f}")]
     # Measures table
     seq += [result(n_holdout)]
     seq += [result(auc), fixed("0.5", "AUC of a coin flip"), fixed("1.0", "AUC of a perfect ranking")]
@@ -239,11 +216,30 @@ def expected_numbers():
     seq += [result(bn(p100["credit_loss"])), result(bn(p70["credit_loss"])),
             result(f"{p70['approval_rate']:.0%}".rstrip("%"))]  # policy chart description
     seq += [result(f"{p80['approval_rate']:.0%}".rstrip("%"))]
+    # Against simpler and stronger models
+    simple = f"{NOTEBOOK_RUN['external_score_only_auc']:.3f}"
+    from_notebook("0.7165", "average external score only AUC:     0.7165")
+    seq += [result(simple), result(f"{NOTEBOOK_RUN['benchmark_auc']:.3f}"), result(auc),
+            result(str(m["n_candidate_features"])), result(f"{lightgbm:.3f}")]
+    seq += [result(f"{NOTEBOOK_RUN['auc_lift_over_benchmark']:.3f}"), fixed("95", "interval level"),
+            result(f"{lift_lo:.3f}"), result(f"{lift_hi:.3f}")]
+    external_saving = f"{NOTEBOOK_RUN['external_score_only_loss_avoided_at_80pct']:.1%}"
+    from_notebook("43.5", f"external scores only   avoids {external_saving} of losses, declines 17.6%")
+    seq += [result("80"), result(external_saving.rstrip("%")), fixed("17.6", "printed on the same line"),
+            result(pct(p80["loss_avoided_pct"])), result(pct(p80["good_borrowers_declined_pct"]))]
+    seq += [result(f"{n_all - p80['approved']:,}"),
+            from_notebook("79", "of the 12,301 people my scorecard declines, 79% would have repaid")]
+    # Data, and what the inspection found
+    seq += [rows, fixed("8", "tables in the Kaggle download"), fixed("7", "tables the model uses")]
+    seq += [placeholder, from_notebook("55,374")]
+    seq += [from_notebook("8,418"), from_notebook("257,669"), from_notebook("1,408"),
+            from_notebook("17", "updated after the application:  17")]
+    seq += [from_notebook("392,402")]
+    seq += [result(str(m["n_features_kept"])), result(f"{NOTEBOOK_RUN['tidy_history_auc']:.5f}"),
+            result(f"{m['val_auc']:.5f}")]
     # Step 1
-    seq += [result(bad_rate), result(good_rate), placeholder,
+    seq += [from_notebook("282,686"), from_notebook("24,825"), result(bad_rate), result(good_rate), placeholder,
             result(f"{int(placeholder.replace(',', '')) / 365.25:,.0f}")]
-    seq += [from_notebook("282,686", "282686"), from_notebook("24,825", "24825"),
-            result(good_rate), result(bad_rate)]
     # Step 2
     seq += [baseline, fixed("2026", "year of the build log"),
             from_notes("0.7487", "week6_log.md", "Validation AUC: 0.7487")]
@@ -255,6 +251,7 @@ def expected_numbers():
     seq += [result(str(m["n_features_kept"]))]
     seq += [result(f"{ablation['val_auc_sklearn_final_features']:.4f}"),
             result(f"{ablation['val_auc_sklearn_with_prohibited_bases']:.4f}")]
+    seq += [fixed("62", "Regulation B age limit")]
     # Step 7
     seq += [result(f"{m['pred_corr_vs_sklearn']:.6f}"), result(f"{m['coef_diff_max_vs_sklearn']:.4f}")]
     # Step 8: the scale is a design choice, the odds pair follows from it
@@ -263,7 +260,8 @@ def expected_numbers():
             fixed("600", "base score"), fixed("40", "doubled odds"), fixed("1", "odds wording"),
             fixed("640", "600 plus one PDO")]
     # Step 9
-    seq += [fixed("20", "holdout share of the split")]
+    seq += [fixed("20", "holdout share of the split"), result(f"{m['calibration_max_abs_gap'] * 100:.2f}"),
+            result(lowest), result(highest)]
     seq += [result(auc), result(ks), from_notebook("571", "at 571 points")]
     # Step 10
     seq += [result(f"{example['score']:.0f}"), result(f"{example['cut_off_score_at_80pct_approval']:.1f}"),
@@ -290,12 +288,20 @@ def expected_numbers():
             result(f"{m['intercept_balanced']:.4f}"), result(f"{m['intercept_prior_corrected']:.4f}"),
             fixed("600", "base score"), result(f"{observed['good_to_bad']:.1f}"), fixed("1", "odds wording"),
             result(f"{m['implied_odds_at_base_score']:.1f}")]
-    # Data
-    seq += [rows, fixed("8", "tables in the Kaggle download"), fixed("7", "tables the model uses")]
-    seq += [fixed("20", "holdout share of the split")]
     # Limits
     seq += [fixed("45", "assumed loss given default")]
     seq += [fixed("90", "regulatory days-past-due backstop"), fixed("9", "IFRS 9"), fixed("9", "IFRS 9")]
+    seq += [from_notebook("124", "Academic degree                       124")]
+    education = {}
+    for characteristic in load_json("scorecard_points.json"):
+        if characteristic["feature"] == "NAME_EDUCATION_TYPE":
+            for level in characteristic["bins"]:
+                education[level["bin"]] = level["points"]
+    against_higher = education["Higher education"] - (education["Academic degree"] - reasons[1]["points"])
+    # The README says education would then drop out of the top three reasons
+    assert against_higher < reasons[2]["points"]
+    printed_line = f"education against higher education: {against_higher:.1f} points"
+    seq += [result(f"{reasons[1]['points']:.1f}"), from_notebook(f"{against_higher:.1f}", printed_line)]
     seq += [fixed("9", "IFRS 9")]
     # How to run: provenance of the committed outputs
     seq += [fixed("2026-10-19", "date of the run that wrote outputs/results.json; checked below"),
@@ -334,7 +340,7 @@ def test_notes_sourced_numbers_are_in_the_build_log():
 
 
 def test_target_counts_add_up():
-    # The bar labels in step 1 must sum to the row count and give the stated rates
+    # The two counts in step 1 must sum to the row count and give the stated rates
     repaid, defaulted = 282_686, 24_825
     assert repaid + defaulted == 307_511
     assert f"{defaulted / (repaid + defaulted):.1%}" == f"{METRICS['train_bad_rate']:.1%}" == "8.1%"
@@ -356,11 +362,9 @@ def test_headline_sentences():
     m = METRICS
     low, high = m["val_auc_ci95_bootstrap"]
     assert f"{m['val_auc']:.3f}" == "0.754" and f"{m['val_ks']:.3f}" == "0.381"
-    assert_readme_says(f"bad ones?** Yes. AUC {m['val_auc']:.3f}: pick one")
-    assert_readme_says(f"(95% bootstrap interval {low:.3f} to {high:.3f}).")
+    assert_readme_says(f"The 95% bootstrap interval for the AUC is {low:.3f} to {high:.3f}.")
     row = policy_at(0.8)
     assert f"{row['loss_avoided_pct']:.0%}" == "47%"
-    assert_readme_says(f"remove?** Approving only the top 80% of applicants cuts credit losses by {row['loss_avoided_pct']:.0%},")
     assert_readme_says(f"| AUC | {m['val_auc']:.3f} |")
     assert_readme_says(f"| KS | {m['val_ks']:.3f} |")
 
@@ -368,7 +372,6 @@ def test_headline_sentences():
 def test_holdout_size_and_default_rate():
     n_holdout = METRICS["n_validation_rows"]
     assert n_holdout == 61_503
-    assert_readme_says(f"({n_holdout:,})")
     assert_readme_says(f"| Measure (holdout of {n_holdout:,}) |")
 
 
@@ -438,13 +441,27 @@ def test_every_number_on_the_front_page_is_in_the_technical_notes():
 
     # The headline sentences are tied to the results themselves
     top_80 = policy_at(0.8)
+    example = METRICS["example_declined_applicant"]
+    lost = example["reasons_points_below_best_bin"]
     headlines = [
-        f"I kept {METRICS['n_validation_rows']:,} applicants aside",
-        f"credit losses would fall by {top_80['loss_avoided_pct']:.0%}",
-        f"{top_80['good_borrowers_declined_pct']:.1%} of the people who would have repaid",
-        f"{METRICS['val_auc']:.3f} for my scorecard",
+        f"I tested it on {METRICS['n_validation_rows']:,} applicants",
+        f"scored {example['score']:.0f} points",
+        f"the top 80%, is {example['cut_off_score_at_80pct_approval']:.1f}",
+        f"{lost[0]['points']:.1f} points lost on an external score",
+        f"{lost[1]['points']:.1f} points lost on education level",
+        f"{lost[2]['points']:.1f} points lost on the average of three external scores",
+        f"| Average of the external scores, no model | {NOTEBOOK_RUN['external_score_only_auc']:.3f} |",
+        f"| Simple regression on the application, external scores included | {NOTEBOOK_RUN['benchmark_auc']:.3f} |",
+        f"| **This scorecard** | **{METRICS['val_auc']:.3f}** |",
+        f"| LightGBM, which has no points table to check | {CHALLENGERS['holdout']['lightgbm']['auc']:.3f} |",
+        f"would avoid {NOTEBOOK_RUN['external_score_only_loss_avoided_at_80pct']:.1%} at the 80% cut-off, "
+        f"against {top_80['loss_avoided_pct']:.1%} for the scorecard",
+        f"the same {NOTEBOOK_RUN['characteristics_kept']} characteristics",
+        f"dropped {len(METRICS['sign_gate_removed'])} characteristics",
+        f"| **Top 80%** | **{top_80['default_rate_approved']:.1%}** | **{top_80['loss_avoided_pct']:.0%}** | "
+        f"**{top_80['good_borrowers_declined_pct']:.1%}** |",
     ]
-    for rate in (0.9, 0.8, 0.7):
+    for rate in (0.9, 0.7):
         row = policy_at(rate)
         headlines.append(f"| Top {rate:.0%} | {row['default_rate_approved']:.1%} | {row['loss_avoided_pct']:.0%} | "
                          f"{row['good_borrowers_declined_pct']:.1%} |")

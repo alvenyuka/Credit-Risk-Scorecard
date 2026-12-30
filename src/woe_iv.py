@@ -153,7 +153,7 @@ def fit_woe(x: pd.Series, y: pd.Series, is_categorical: bool = False,
     Returns a dict with the bin edges (None for a categorical feature), the table of
     counts, defaults, WoE and IV contribution per bin, and the feature's total IV.
     epsilon is added to the good and bad counts so an empty bin never gives log(0).
-    binning="decile" uses decile bins (the published scorecard); binning="monotone" uses
+    binning="decile" uses decile bins (the earlier scorecard); binning="monotone" uses
     fit_monotone_bins, so the default rate, and with it the WoE, moves in one direction.
     """
     if binning not in ("decile", "monotone"):

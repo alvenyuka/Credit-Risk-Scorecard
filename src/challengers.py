@@ -1,8 +1,8 @@
 """
 Champion against challengers, decided without touching the holdout.
 
-The published scorecard (decile WoE bins) is the champion. Two challengers act on
-recommendations the project itself made:
+The champion is the scorecard published at the time (decile WoE bins). Challenger 1 has
+since replaced it. The two challengers act on recommendations the project itself made:
 
 1. Coarse classing (binning="monotone"): bins merged until the default rate moves in one
    direction, with a zero bin for zero-inflated columns. Only 11 of the champion's 32

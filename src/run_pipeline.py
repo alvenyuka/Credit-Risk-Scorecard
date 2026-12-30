@@ -265,7 +265,7 @@ def solver_summary(model) -> dict:
 
 
 def summarise(result, sc, X_val, y_val, scores) -> dict:
-    """Every holdout figure the README, METHODOLOGY and notebook report."""
+    """Every holdout figure the README, technical notes and notebook report."""
     y = y_val.to_numpy()
     pd_val = check_scores_agree(result, sc, X_val, y)
 

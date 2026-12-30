@@ -1,7 +1,7 @@
 {
-  "run_date_utc": "2026-12-29",
-  "runtime_minutes": 10,
-  "git_commit": "100251571efd5434c72ad01d200689ffb114a85c",
+  "run_date_utc": "2026-12-30",
+  "runtime_minutes": 11,
+  "git_commit": "5da2c959e565cd2badc26589c74013520574cb7d",
   "uncommitted_code_changes": false,
   "python": "3.13.9",
   "packages": {
@@ -12,14 +12,15 @@
     "matplotlib": "3.9.2",
     "seaborn": "0.13.2"
   },
-  "results_checked_against": "outputs/results.json",
-  "entries_checked": 46,
   "holdout_auc": 0.7539670402143243,
+  "external_score_only_auc": 0.7164891674955436,
   "benchmark_auc": 0.7466517060934912,
   "auc_lift_over_benchmark": 0.0073153341208331835,
   "auc_lift_ci95_paired_bootstrap": [
     0.0046751615180330285,
     0.010050957873771827
   ],
+  "external_score_only_loss_avoided_at_80pct": 0.43497091969728835,
+  "tidy_history_auc": 0.7539628401677069,
   "characteristics_kept": 32
 }

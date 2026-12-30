@@ -4,6 +4,7 @@ pandas==3.0.3
 scikit-learn==1.8.0
 scipy==1.17.1
 matplotlib==3.9.2
+seaborn==0.13.2
 pyarrow==24.0.0
 pytest==8.3.3
 # notebook execution

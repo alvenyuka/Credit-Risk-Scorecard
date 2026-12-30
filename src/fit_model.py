@@ -366,7 +366,7 @@ def fit_full_model(full: pd.DataFrame = None, verbose: bool = True, binning: str
     cross-checks it against scikit-learn. Returns a dict with the kept features, the
     gate decisions, the WoE fits, the fitted model, the WoE matrices, holdout AUC and
     KS, and the raw train and holdout splits. `binning` is passed to fit_woe for the
-    numeric features ("decile" for the published scorecard, "monotone" for coarse classing).
+    numeric features ("decile" for the earlier scorecard, "monotone" for the published one).
     """
     if full is None:
         full = build_full_feature_table()
