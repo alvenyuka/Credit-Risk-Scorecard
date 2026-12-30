@@ -29,7 +29,7 @@ into payment difficulties.
 
 **Result.** On 61,503 applicants the scorecard had never seen, its AUC is 0.754. (AUC is the chance that a defaulter scores
 worse than someone who repaid. A coin toss gets 0.5.) Approving only the top 80% would avoid 47% of the credit losses and
-turn away 17.2% of the people who would have repaid.
+turn away 17.2% of the people who would have repaid. Three outside scores that came with the data do most of that work.
 """)
 
 md("""
@@ -148,7 +148,7 @@ groups = {
     "Age": pd.cut(-app["DAYS_BIRTH"] / 365.25, [20, 30, 40, 50, 60, 70]),
     "Years in current job": pd.cut(years_employed, [0, 1, 3, 5, 10, 20, 50]),
     "Loan as a multiple of income": pd.cut(credit_to_income, [0, 1, 2, 3, 4, 6, 10, 90]),
-    "Average external credit score": pd.cut(external, [0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 1]),
+    "Average external score": pd.cut(external, [0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 1]),
 }
 fig, axes = plt.subplots(2, 2, figsize=(13, 8), sharey=True)
 for ax, (title, group) in zip(axes.ravel(), groups.items()):
@@ -167,7 +167,7 @@ plt.show()
 md("""
 Older applicants and people settled in their job default less. Borrowing a lot against your income
 barely matters, which surprised me. But the external scores are in a different league: the default rate falls from 28% to 2%.
-These are credit scores bought from outside, and nobody says how they are worked out.
+The data dictionary calls them scores "from external data source" and says nothing about who makes them or how.
 """)
 
 code("""
@@ -214,8 +214,9 @@ print(f"{len(full):,} applicants, {full.shape[1] - 3} characteristics to choose 
 md("""
 ## A score to beat
 
-I set aside 20% of the applicants and do not touch them until the end. Then I try three simple things first: nothing at all, the
-external scores on their own, and an ordinary logistic regression on the application form.
+I set aside 20% of the applicants. No model learns from them, I only use them to compare results. Then I try three simple
+things: nothing at all, the external scores on their own, and an ordinary logistic regression on the application table, which
+includes those scores.
 """)
 
 code("""
@@ -238,8 +239,8 @@ print(f"application-only benchmark AUC: {baseline_auc:.4f}")
 """)
 
 md("""
-The average of three bought-in scores gets 0.716 with no model at all. The application form lifts that to 0.747. So there is not
-much room left for a clever model, and I should be honest about how much mine adds.
+The average of the three external scores gets 0.716 with no model at all. Adding the rest of the application lifts that to
+0.747. Most of the signal is already there before I build anything.
 
 ## Turning answers into points
 
@@ -271,9 +272,9 @@ plt.show()
 """)
 
 md("""
-That one behaves. Many do not: with ten equal ranges, the WoE often jumps up and down, and a safer applicant would get
-fewer points than a riskier one. I could not defend that to a customer. So I merge neighbouring ranges until the default rate moves
-in one direction only. Lenders call this coarse classing.
+That one behaves. Many do not: with ten ranges the WoE jumps up and down as the value rises, which is hard to explain to a
+customer and may only be noise. So I merge neighbouring ranges until the default rate moves in one direction only. Lenders call
+this coarse classing.
 """)
 
 code("""
@@ -297,11 +298,14 @@ plt.show()
 
 challengers = json.load(open("outputs/challengers.json"))
 print("AUC lost by merging, on a slice of the training data:", round(challengers["coarse_classing_auc_loss_validation"], 4))
+holdout = challengers["holdout"]
+print("AUC lost on the test applicants:              ", round(holdout["champion"]["auc"] - holdout["coarse_classing"]["auc"], 4))
 """)
 
 md("""
-This is one of the worst cases, and merging does throw information away: the safe group on the far right disappears. Across
-the whole model it costs 0.0029 of AUC. Before looking, I had decided to accept anything up to 0.005, so I kept the merged ranges.
+This is one of the worst cases, and merging has a price: the group on the far right really is safer, and now it loses points. Across
+the whole model I measured a cost of 0.0029 of AUC on a slice of the training data. I had decided beforehand to accept up to 0.005,
+so I kept the merged ranges. On the test applicants the cost turned out larger, 0.0046.
 
 ## Choosing 32 of the 62
 
@@ -349,9 +353,13 @@ education.sort_values("points")
 """)
 
 code("""
-spread = pd.Series({name: scorecard["points_tables"][name].max() - scorecard["points_tables"][name].min() for name in kept})
+spread = {}
+for name in kept:
+    column_points = scorecard["points_tables"][name]
+    spread[name] = column_points.max() - column_points.min()
+
 fig, axes = plt.subplots(1, 2, figsize=(14, 5))
-spread.sort_values().tail(10).plot.barh(ax=axes[0], color=BLUE)
+pd.Series(spread).sort_values().tail(10).plot.barh(ax=axes[0], color=BLUE)
 axes[0].set_title("What can move a score most")
 axes[0].grid(False, axis="y")
 axes[0].grid(True, axis="x")
@@ -388,9 +396,9 @@ lift, lift_low, lift_high = bootstrap_auc_difference(
 lightgbm_auc = challengers["holdout"]["lightgbm"]["auc"]
 pd.DataFrame({"AUC": {
     "average external score": simple_auc,
-    "logistic regression on the form": baseline_auc,
+    "logistic regression, application table": baseline_auc,
     "my scorecard": summary["val_auc"],
-    "LightGBM (cannot give reasons)": lightgbm_auc}}).round(4)
+    "LightGBM (no points table)": lightgbm_auc}}).round(4)
 """)
 
 code("""
@@ -479,7 +487,7 @@ tidy_bureau["BUREAU_CREDIT_SUM_DEBT_TOTAL"] = by_person["AMT_CREDIT_SUM_DEBT"].s
 
 tidy_previous = previous[~zero_amount].groupby("SK_ID_CURR").agg(
     PREV_AMT_APPLICATION_MEAN=("AMT_APPLICATION", "mean"), PREV_AMT_CREDIT_MEAN=("AMT_CREDIT", "mean"))
-print(f"{len(bureau) - len(tidy):,} bureau records and {zero_amount.sum():,} zero amounts taken out")
+print(f"{len(bureau) - len(tidy):,} bureau records taken out, {zero_amount.sum():,} zero amounts treated as missing")
 """)
 
 code("""
@@ -494,13 +502,13 @@ print("same characteristics:", set(tidy_result["kept_cols"]) == set(kept))
 """)
 
 md("""
-It makes no difference: the same 32 characteristics, and an AUC that moves only in the fifth decimal. The late updates did not leak the answer. I keep
-the published model as it is.
+It makes no difference: the same 32 characteristics, and an AUC that moves only in the fifth decimal. I keep the published
+model as it is.
 
 ## What would the lender gain?
 
-I rank the test applicants by score and approve only the best. To put a cost on it I assume the lender loses 45% of each loan
-that defaults.
+I rank the test applicants by score and approve only the best. I assume the lender loses the same share (45%) of every loan that
+defaults. That share changes the amounts, not the percentages below.
 """)
 
 code("""
@@ -509,6 +517,27 @@ from business_impact import lending_policy_table
 policy = lending_policy_table(scores.to_numpy(), y_test.to_numpy(), X_test["AMT_CREDIT"].to_numpy())
 view = policy[["approval_rate", "cut_off_score", "default_rate_approved", "loss_avoided_pct", "good_borrowers_declined_pct"]]
 view.round(3)
+""")
+
+md("""
+How much of that would the external scores have done by themselves?
+""")
+
+code("""
+external_policy = lending_policy_table(external_only.mul(-1).to_numpy(), y_test.to_numpy(), X_test["AMT_CREDIT"].to_numpy())
+for label, options in [("external scores only", external_policy), ("my scorecard", policy)]:
+    top_80 = options[options["approval_rate"] == 0.8].iloc[0]
+    print(f"{label:22s} avoids {top_80['loss_avoided_pct']:.1%} of losses, declines {top_80['good_borrowers_declined_pct']:.1%} of good customers")
+
+turned_away = y_test[scores.rank(method="first") <= len(scores) - top_80["approved"]]
+print(f"of the {len(turned_away):,} people my scorecard declines, {(turned_away == 0).mean():.0%} would have repaid")
+""")
+
+md("""
+The external scores alone avoid 43.5%. My scorecard adds about three points to that. And most of the people it declines, 79%,
+would have repaid. A low score means riskier than others, not a certain default.
+
+Now one decline, with its reasons.
 """)
 
 code("""
@@ -522,9 +551,10 @@ md("""
 At 80% approval, the lender avoids 47% of its losses and turns away 17.2% of good customers. Whether that is a good trade depends on
 what a good customer earns the lender, which this data does not say.
 
-The declined applicant shows the scorecard at its best and its weakest. The reasons come straight from the points. But the biggest one
-is "your third external score is low", and neither the lender nor the customer can see inside that score. The second is measured
-against that tiny academic-degree group. Before real use I would merge it with higher education.
+The reasons for the declined applicant come straight from the points. The biggest one is "your third external score is low", and
+neither the lender nor the customer can see inside that score. The second is measured
+against that tiny academic-degree group. Against higher education it would be 14.9 points
+and drop to third place. Before real use I would merge the two groups.
 
 ## What I would tell the lender
 
@@ -566,6 +596,7 @@ run_record = {
     "benchmark_auc": float(baseline_auc),
     "auc_lift_over_benchmark": float(lift),
     "auc_lift_ci95_paired_bootstrap": [float(lift_low), float(lift_high)],
+    "external_score_only_loss_avoided_at_80pct": float(external_policy["loss_avoided_pct"].iloc[2]),
     "tidy_history_auc": float(tidy_result["val_auc"]),
     "characteristics_kept": len(kept),
 }

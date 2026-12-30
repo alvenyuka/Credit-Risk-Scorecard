@@ -12,11 +12,11 @@ A points system that tells a lender how risky a loan applicant is, and tells the
 
 One applicant in my test group scored 530 points. The pass mark, if the lender approves the top 80%, is 540.6. So the answer is no, and the scorecard says why:
 
-- 58.1 points lost on an external credit score
+- 58.1 points lost on an external score (a rating from an outside source)
 - 43.1 points lost on education level
 - 27.5 points lost on the average of three external scores
 
-This applicant did go on to default. Most models can give a "no". The point of a scorecard is that a loan officer can check each of those lines with a pencil.
+A loan officer can check each of those lines by hand. I picked someone who did go on to default, but a low score is not proof: 79% of the people declined at this cut-off would have repaid.
 
 ## What it would save
 
@@ -29,6 +29,8 @@ I tested it on 61,503 applicants it had never seen. "Default" means Home Credit 
 | **Top 80%** | **4.9%** | **47%** | **17.2%** |
 | Top 70% | 4.1% | 60% | 27.0% |
 
+The external scores on their own would avoid 43.5% at the 80% cut-off, against 46.8% for the scorecard.
+
 ![Credit losses fall as the lender approves fewer of the lowest-scoring applicants](figures/lending_policy.png)
 
 ## How much of that is my model?
@@ -38,29 +40,31 @@ Less than I hoped. This is how well each option ranks the same applicants (AUC: 
 | Option | AUC |
 |---|---:|
 | Average of the external scores, no model | 0.716 |
-| Simple regression on the application form | 0.747 |
+| Simple regression on the application, external scores included | 0.747 |
 | **This scorecard** | **0.754** |
-| LightGBM, which cannot give reasons | 0.781 |
+| LightGBM, which has no points table to check | 0.781 |
 
-The external scores do most of the work. My scorecard adds a little accuracy and, more usefully, a reason for every decision.
+The external scores do most of the work. My scorecard adds a little accuracy and, more usefully, reasons that anyone can add up.
 
 ## The data was messier than it looked
 
-55,374 people had been "employed" for 1,000 years. It turned out to be a code for having no job, so I marked it as missing. The loan history had negative debts, four currencies, and 17 records updated *after* the application, which could have given the answer away. I rebuilt the model without all of those. It chose the same 32 characteristics and scored the same.
+55,374 people had been "employed" for 1,000 years. It turned out to be a code for having no job, so I marked it as missing. The loan history had negative debts, four currencies, and 17 records updated *after* the application, which could have given the answer away. I rebuilt the model with all of those removed or marked missing. It chose the same 32 characteristics and scored the same.
 
 ## Choices I made
 
-- **I gave up some accuracy rather than lose the reasons.** LightGBM ranks better, but a declined customer is owed an explanation.
-- **Sex and marital status are left out, not just checked.** US lending law does not allow them.
-- **Safer answers always earn more points, even where the data did not agree.** I merged ranges and dropped 15 characteristics to make that true. Age was one of them.
+- **I gave up some accuracy rather than lose the points table.** LightGBM ranks better, but a declined customer is owed a reason they can follow.
+- **Sex and marital status are not in the model.** US lending law (Regulation B) does not allow them in a credit decision.
+- **Points move one way as a number rises, instead of following every bump in the data.** I merged ranges to get there, and a few safer groups lose points for it. I also dropped 15 characteristics whose points came out backwards, including age.
 
 ## Limits
 
 - Every loan in the data had been approved, so new applicants could behave differently.
 - There are no dates, so I could not test on a later period.
-- The savings assume 45% of each defaulted loan is lost, and ignore the interest earned on good ones.
-- The best education group has only 124 people in it, so the 43.1 points above are shakier than they look.
+- The savings count losses on bad loans only, not the interest earned on good ones.
+- The 43.1 points for education are measured against a group of only 124 people. Against higher education it would be 14.9, and only the third reason.
 - Nobody publishes how the external scores are made. Education and occupation could also hide bias I have not tested for.
+
+<a name="reproduce"></a>
 
 ## How to run it
 
@@ -72,7 +76,7 @@ python -m pytest             # tests, no data needed
 python src/run_pipeline.py   # builds and tests the scorecard, 15 to 20 minutes
 ```
 
-The [technical notes](docs/TECHNICAL_NOTES.md) cover the method, the validation findings and the bugs I fixed. My weekly build log is in [`notes/`](notes/README.md).
+The [technical notes](docs/TECHNICAL_NOTES.md) cover the method, the validation results and the bugs I fixed. My weekly build log is in [`notes/`](notes/README.md).
 
 ## License
 

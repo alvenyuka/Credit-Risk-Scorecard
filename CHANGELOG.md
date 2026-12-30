@@ -12,7 +12,7 @@ tag is created when the pull request that carries it is merged.
 ### Changed
 
 - `README.md` is a short front page built around one declined applicant.
-- The notebook is rewritten: 44 cells instead of 279. It starts by inspecting the raw tables, including the credit
+- The notebook is rewritten: 47 cells instead of 198. It starts by inspecting the raw tables, including the credit
   history, and rebuilds the model without the odd rows to show they do not change it. No model figure changes.
 - `docs/TECHNICAL_NOTES.md` replaces `METHODOLOGY.md` and `VALIDATION_REPORT.md`, which repeated each other.
 - The average external score, with no model, is now reported as the first thing to beat (AUC 0.716).

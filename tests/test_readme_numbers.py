@@ -167,7 +167,8 @@ def expected_numbers():
     auc4 = f"{m['val_auc']:.4f}"
     ks = f"{m['val_ks']:.3f}"
     low, high = m["val_auc_ci95_bootstrap"]
-    n_holdout = f"{m['n_validation_rows']:,}"
+    n_all = m["n_validation_rows"]
+    n_holdout = f"{n_all:,}"
     bad_rate = pct(m["train_bad_rate"])
     good_rate = pct(1 - m["train_bad_rate"])
     lowest = pct(m["default_rate_lowest_decile"])
@@ -222,6 +223,12 @@ def expected_numbers():
             result(str(m["n_candidate_features"])), result(f"{lightgbm:.3f}")]
     seq += [result(f"{NOTEBOOK_RUN['auc_lift_over_benchmark']:.3f}"), fixed("95", "interval level"),
             result(f"{lift_lo:.3f}"), result(f"{lift_hi:.3f}")]
+    external_saving = f"{NOTEBOOK_RUN['external_score_only_loss_avoided_at_80pct']:.1%}"
+    from_notebook("43.5", f"external scores only   avoids {external_saving} of losses, declines 17.6%")
+    seq += [result("80"), result(external_saving.rstrip("%")), fixed("17.6", "printed on the same line"),
+            result(pct(p80["loss_avoided_pct"])), result(pct(p80["good_borrowers_declined_pct"]))]
+    seq += [result(f"{n_all - p80['approved']:,}"),
+            from_notebook("79", "of the 12,301 people my scorecard declines, 79% would have repaid")]
     # Data, and what the inspection found
     seq += [rows, fixed("8", "tables in the Kaggle download"), fixed("7", "tables the model uses")]
     seq += [placeholder, from_notebook("55,374")]
@@ -244,6 +251,7 @@ def expected_numbers():
     seq += [result(str(m["n_features_kept"]))]
     seq += [result(f"{ablation['val_auc_sklearn_final_features']:.4f}"),
             result(f"{ablation['val_auc_sklearn_with_prohibited_bases']:.4f}")]
+    seq += [fixed("62", "Regulation B age limit")]
     # Step 7
     seq += [result(f"{m['pred_corr_vs_sklearn']:.6f}"), result(f"{m['coef_diff_max_vs_sklearn']:.4f}")]
     # Step 8: the scale is a design choice, the odds pair follows from it
@@ -252,7 +260,8 @@ def expected_numbers():
             fixed("600", "base score"), fixed("40", "doubled odds"), fixed("1", "odds wording"),
             fixed("640", "600 plus one PDO")]
     # Step 9
-    seq += [fixed("20", "holdout share of the split")]
+    seq += [fixed("20", "holdout share of the split"), result(f"{m['calibration_max_abs_gap'] * 100:.2f}"),
+            result(lowest), result(highest)]
     seq += [result(auc), result(ks), from_notebook("571", "at 571 points")]
     # Step 10
     seq += [result(f"{example['score']:.0f}"), result(f"{example['cut_off_score_at_80pct_approval']:.1f}"),
@@ -283,6 +292,13 @@ def expected_numbers():
     seq += [fixed("45", "assumed loss given default")]
     seq += [fixed("90", "regulatory days-past-due backstop"), fixed("9", "IFRS 9"), fixed("9", "IFRS 9")]
     seq += [from_notebook("124", "Academic degree                       124")]
+    education = {}
+    for characteristic in load_json("scorecard_points.json"):
+        if characteristic["feature"] == "NAME_EDUCATION_TYPE":
+            for level in characteristic["bins"]:
+                education[level["bin"]] = level["points"]
+    against_higher = education["Higher education"] - (education["Academic degree"] - reasons[1]["points"])
+    seq += [result(f"{reasons[1]['points']:.1f}"), result(f"{against_higher:.1f}")]
     seq += [fixed("9", "IFRS 9")]
     # How to run: provenance of the committed outputs
     seq += [fixed("2026-10-19", "date of the run that wrote outputs/results.json; checked below"),
@@ -428,13 +444,15 @@ def test_every_number_on_the_front_page_is_in_the_technical_notes():
         f"I tested it on {METRICS['n_validation_rows']:,} applicants",
         f"scored {example['score']:.0f} points",
         f"the top 80%, is {example['cut_off_score_at_80pct_approval']:.1f}",
-        f"{lost[0]['points']:.1f} points lost on an external credit score",
+        f"{lost[0]['points']:.1f} points lost on an external score",
         f"{lost[1]['points']:.1f} points lost on education level",
         f"{lost[2]['points']:.1f} points lost on the average of three external scores",
         f"| Average of the external scores, no model | {NOTEBOOK_RUN['external_score_only_auc']:.3f} |",
-        f"| Simple regression on the application form | {NOTEBOOK_RUN['benchmark_auc']:.3f} |",
+        f"| Simple regression on the application, external scores included | {NOTEBOOK_RUN['benchmark_auc']:.3f} |",
         f"| **This scorecard** | **{METRICS['val_auc']:.3f}** |",
-        f"| LightGBM, which cannot give reasons | {CHALLENGERS['holdout']['lightgbm']['auc']:.3f} |",
+        f"| LightGBM, which has no points table to check | {CHALLENGERS['holdout']['lightgbm']['auc']:.3f} |",
+        f"would avoid {NOTEBOOK_RUN['external_score_only_loss_avoided_at_80pct']:.1%} at the 80% cut-off, "
+        f"against {top_80['loss_avoided_pct']:.1%} for the scorecard",
         f"the same {NOTEBOOK_RUN['characteristics_kept']} characteristics",
         f"dropped {len(METRICS['sign_gate_removed'])} characteristics",
         f"| **Top 80%** | **{top_80['default_rate_approved']:.1%}** | **{top_80['loss_avoided_pct']:.0%}** | "

@@ -35,11 +35,11 @@ The right cut-off weighs the profit on a good loan against the loss on a bad one
 | Model | Holdout AUC | Gives reasons |
 |---|---:|---|
 | Average of the external scores, no model | 0.716 | One |
-| Logistic regression, application table only | 0.747 | No points table |
+| Logistic regression, application table only (external scores included) | 0.747 | No points table |
 | Scorecard | 0.754 | Yes |
-| LightGBM on the same 62 candidates | 0.781 | No |
+| LightGBM on the same 62 candidates | 0.781 | No points table |
 
-The scorecard's lead over the application-only regression is 0.007 (95% paired bootstrap interval 0.005 to 0.010). It is real but small, because the strongest characteristics, the external scores, are already in the application table.
+The scorecard's lead over the application-only regression is 0.007 (95% paired bootstrap interval 0.005 to 0.010). It is real but small, because the strongest characteristics, the external scores, are already in the application table. Ranking by them alone and approving 80% avoids 43.5% of the losses and declines 17.6% of good borrowers, against 46.8% and 17.2% for the scorecard. Of the 12,301 applicants the scorecard declines there, 79% repaid.
 
 ## Data
 
@@ -51,7 +51,7 @@ What I found while inspecting them:
 - `bureau.csv` has 8,418 negative debts, 257,669 missing ones, 1,408 loans outside the main currency and 17 records updated after the application.
 - `previous_application.csv` has 392,402 applications for an amount of zero, most of them cancelled.
 
-The published model leaves the last two groups in. Rebuilding it without them gives the same 32 characteristics and an AUC of 0.75396 against 0.75397 (last test in the notebook).
+The published model leaves the last two groups in. Rebuilding it with those bureau loans removed, and negative debts and zero amounts marked as missing, gives the same 32 characteristics and an AUC of 0.75396 against 0.75397 (last test in the notebook).
 
 ## Method
 
@@ -65,11 +65,11 @@ The published model leaves the last two groups in. Rebuilding it without them gi
 
    *Low external score bins are riskier than average (red), high ones safer (blue).*
 
-4. **Coarse classing.** Equal-size bins can zig-zag: a safer bin ends up with a riskier WoE than its neighbour, and then earns fewer points. Coarse classing merges neighbouring bins until the default rate moves in one direction only. Code: `fit_monotone_bins` in `src/woe_iv.py`.
+4. **Coarse classing.** With equal-size bins the points can jump up and down as a value rises, which is hard to explain and may only be noise. Coarse classing merges neighbouring bins until the default rate moves in one direction only. Code: `fit_monotone_bins` in `src/woe_iv.py`.
 
    ![Two panels of Weight of Evidence for the yearly repayment as a share of the loan: ten zig-zagging bins before merging, a few steadily falling bins after](../figures/coarse_classing.png)
 
-   *The merged version always falls, at the price of losing the safe group on the far right.*
+   *The merged version always falls. The price: the safer group on the far right now loses points.*
 
 5. **Add history from six more tables.** `src/relational_features.py` rolls bureau records (and their monthly balances), previous applications, cash-loan and point-of-sale balances, instalments and credit-card balances up to one row per applicant. With the application fields that gives 62 candidate characteristics.
 
@@ -78,7 +78,7 @@ The published model leaves the last two groups in. Rebuilding it without them gi
    - **Correlation gate.** Of any two characteristics correlated above 0.9 (they say the same thing), keep the one with the higher IV. This leaves 47.
    - **Sign gate.** In a scorecard every characteristic should give more points to its safer bins. A positive model coefficient on WoE does the reverse. Any characteristic that turns positive is removed and the model refitted. This leaves 32, and every remaining coefficient is negative.
 
-   Adding sex and marital status back would raise AUC only from 0.7540 to 0.7553 (`prohibited_basis_ablation` in `results.json`).
+   Sex and marital status never enter the candidate list, because the US Equal Credit Opportunity Act and Regulation B do not allow them in a credit decision (`tests/test_fair_lending.py` checks this). Adding them back would raise AUC only from 0.7540 to 0.7553 (`prohibited_basis_ablation` in `results.json`). The same rules forbid scoring age against anyone aged 62 or over, which every build checks. Family size and number of children could stand in for marital status, and both fail the information value gate.
 
 7. **Logistic regression written from scratch.** `src/from_scratch_lr.py` fits the model by gradient descent (repeated small steps downhill on the error). On the final model its predictions correlate with scikit-learn's at 0.999999 and the largest coefficient difference is 0.0023 (`results.json`). The AUC, KS, Gini and PSI functions in `src/metrics_scratch.py` are checked against scikit-learn and scipy in `tests/`.
 
@@ -88,7 +88,7 @@ The published model leaves the last two groups in. Rebuilding it without them gi
 
    *On the right, each bar is what an applicant gains or loses for landing in that bin.*
 
-9. **Validate on the held-back 20%.** The holdout is scored once. `src/run_pipeline.py` writes every holdout figure to `outputs/results.json`. Calibration compares predicted with observed default rates in ten equal groups of applicants.
+9. **Validate on the held-back 20%.** The holdout never fits a model. `src/run_pipeline.py` writes every holdout figure to `outputs/results.json`. Calibration compares predicted with observed default rates in ten equal groups of applicants, and the largest gap is 0.40 percentage points. Sorted by score, 26.4% of the lowest tenth defaulted and 1.3% of the highest.
 
    ![ROC curve with AUC 0.754 on the left, and on the right the two cumulative score distributions whose largest gap is KS 0.381 at 571 points](../figures/roc_and_ks.png)
 
@@ -110,29 +110,19 @@ The published model leaves the last two groups in. Rebuilding it without them gi
 - **Zig-zagging bins.** With equal-size bins, the monotonicity check found only 14 of 31 numeric characteristics on the validation slice had points moving one way. After coarse classing, all 27 numeric characteristics in the final model do (`outputs/challengers.json`, commit `1178122`).
 - **600 points did not mean 20 to 1.** The week 9 review of my own scale found that I had assumed 20 to 1 at 600 points while the population's odds were about 11.4 to 1 (`notes/week9_log.md`). A model fitted with those balanced weights is centred on a 50/50 mix of repayers and defaulters, not the actual 8.1%. I moved the intercept (the model's starting level) from -0.0054 to -2.4379 so the scale means what it says. Odds near 600 points are then 20.2 to 1 observed against 20.0 designed (`results.json`, commit `9efc5ec`).
 
-## Validation findings
-
-What a bank's model-validation team would raise before using this. I reviewed my own model, so an independent check is still needed.
-
-| Finding | Severity | What it needs |
-|---|---|---|
-| No test on a later period: the data has no dates | High | Re-validate on dated applications, and track score drift |
-| Only approved loans are in the data | Medium | Reject inference, or a test on everyone who applies |
-| One flat loss given default | Medium | An estimate from the lender's own recoveries |
-| "Default" is a payment-difficulty flag | Medium | Re-label and recalibrate before using it for capital or provisions |
-| The external scores are a black box, and their timing is assumed | Medium | Documentation from whoever supplies them |
-| Education, occupation and employer type may stand in for protected characteristics | Medium | A disparate-impact test |
-
 ## Limits
 
-- **An already-approved book.** Every row is a loan Home Credit granted. Refused applicants have no outcome and are not in the data, and probably default more often. So the loss cuts are measured within this approved book; scoring new applicants would need reject inference (estimating refused applicants' outcomes) or a test on through-the-door data (everyone who applies).
+The most serious comes first. I reviewed my own model, so it still needs an independent check before anyone lends with it.
+
 - **Random, not time-based, validation.** There are no application dates, so I could not test on a later period. Behaviour on a future population, and whether the score drifts, is untested.
-- **Cut-offs are set on the same holdout.** The score cut-offs in the money table come from the holdout that also measures the loss avoided.
+- **An already-approved book.** Every row is a loan Home Credit granted. Refused applicants have no outcome and are not in the data, and probably default more often. So the loss cuts are measured within this approved book; scoring new applicants would need reject inference (estimating refused applicants' outcomes) or a test on through-the-door data (everyone who applies).
+- **The holdout is reused.** No model learns from it, but the score cut-offs in the money table come from it, every model comparison uses it, and I chose the information value threshold with its results in view. Expect new data to do slightly worse.
 - **Loss side only.** The money table uses one flat 45% loss given default and ignores interest earned on good loans.
 - **Home Credit's default flag, not a regulatory default.** `TARGET` marks Home Credit's own "payment difficulties" (late on at least one of the first instalments), not the 90-days-past-due backstop of Basel's default definition (alongside unlikeliness to pay) and of IFRS 9's rebuttable presumption (IFRS 9: the accounting standard for loan-loss provisions). The probability here is a probability of that flag.
-- **A thin education bin.** The highest education points rest on 124 training applicants with an academic degree, so points lost on education are overstated. Merging that level with higher education is the fix, and it needs a re-fit.
+- **Possible stand-ins for protected characteristics.** Education, occupation and employer type can stand in for things a lender must not use. That needs a disparate-impact test, which I have not done.
+- **A thin education bin.** The highest education points rest on 124 training applicants with an academic degree, so points lost on education are overstated: the 43.1 in the example would be 14.9 against higher education. Merging that level with higher education is the fix, and it needs a re-fit.
 - **Probability of default only, over one horizon.** An IFRS 9 provision also needs lifetime PD curves, a significant-increase-in-credit-risk test to move loans between stages, forward-looking scenarios, and loss-given-default and exposure-at-default models.
-- **Opaque strongest reasons.** The strongest reasons are often `EXT_SOURCE_1` to `EXT_SOURCE_3`, external scores whose construction is not published, so such a reason says where an applicant lost points, not why. When they were obtained is not documented, so their availability at application time is assumed.
+- **Opaque strongest reasons.** The strongest reasons are often `EXT_SOURCE_1` to `EXT_SOURCE_3`, external scores whose construction is not published, so such a reason says where an applicant lost points, not why. When they were obtained is not documented, so their availability at application time is assumed. Their average is strong enough to trip this project's own "check for leakage" warning (`iv_strength` in `src/woe_iv.py`). If they were drawn after the decision, the results here would be too good.
 
 ## How to run
 
@@ -147,4 +137,4 @@ python src/business_impact.py     # money table and policy charts
 python src/challengers.py         # coarse classing and LightGBM comparison (about 15 minutes)
 ```
 
-The notebook `Credit_Risk_Scorecard.ipynb` starts from the raw CSVs, shows the reasoning step by step and fits the model with the tested functions in `src/`. It takes about ten minutes. Edit `build_notebook.py`, not the notebook. Figures here come from the run of 2026-10-19 (commit `e683632`), which gave the same results as the earlier run of 2026-10-06.
+The notebook `Credit_Risk_Scorecard.ipynb` starts from the raw CSVs, shows the reasoning step by step and fits the model with the tested functions in `src/`. It takes about ten minutes. Edit `build_notebook.py`, not the notebook. Model figures come from the run of 2026-10-19 (commit `e683632`), which gave the same results as the earlier run of 2026-10-06. The simple baselines and the data checks come from the notebook run recorded in `outputs/notebook_run.json`.
