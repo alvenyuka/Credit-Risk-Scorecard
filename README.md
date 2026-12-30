@@ -1,64 +1,66 @@
 # Credit Risk Scorecard
 
-A lender can use this scorecard to judge how likely a loan applicant is to struggle with repayment, and to tell them why they were declined. I built it from 307,511 past loans by Home Credit.
+A points system that tells a lender how risky a loan applicant is, and tells the applicant why they were declined. I built it from 307,511 past loans by Home Credit.
 
 [![tests](https://github.com/alvenyuka/Credit-Risk-Scorecard/actions/workflows/ci.yml/badge.svg)](https://github.com/alvenyuka/Credit-Risk-Scorecard/actions/workflows/ci.yml)
 
-![Bar chart of default rate by score group: 26.4% of the lowest-scoring applicants defaulted, falling to 1.3% of the highest-scoring](figures/default_rate_by_band.png)
+![Bar chart of default rate by score group: highest for the lowest scores and falling steadily as the score rises](figures/default_rate_by_band.png)
 
-**Try it:** [credit-risk-alven.vercel.app](https://credit-risk-alven.vercel.app). Fill in an applicant and watch the points add up.
+**[Score an applicant yourself](https://credit-risk-alven.vercel.app)** in the live demo, or read the [notebook](https://nbviewer.org/github/alvenyuka/Credit-Risk-Scorecard/blob/main/Credit_Risk_Scorecard.ipynb).
 
-## The problem
+## One applicant, start to finish
 
-Lend to someone who cannot repay and you lose money. Turn away someone who would have repaid and you lose a good customer, who also deserves to know the reason.
+One applicant in my test group scored 530 points. The pass mark, if the lender approves the top 80%, is 540.6. So the answer is no, and the scorecard says why:
 
-A scorecard works like an exam. Each answer on the application earns points, and a high total means lower risk. Because every answer has its own points, the lender can show exactly where an applicant lost marks.
+- 58.1 points lost on an external credit score
+- 43.1 points lost on education level
+- 27.5 points lost on the average of three external scores
 
-## What I found
+This applicant did go on to default. Most models can give a "no". The point of a scorecard is that a loan officer can check each of those lines with a pencil.
 
-I kept 61,503 applicants aside, built the scorecard without them, then used them to test it. "Default" here means Home Credit recorded that the customer had payment difficulties.
+## What it would save
 
-**1. Does the score separate good borrowers from risky ones?** Yes. In the lowest-scoring tenth, 26.4% defaulted. In the highest-scoring tenth, only 1.3% did.
+I tested it on 61,503 applicants it had never seen. "Default" means Home Credit recorded payment difficulties.
 
-**2. How much money could it save?** If the lender approved only the top 80% of these applicants, credit losses would fall by 47%. The cost is that 17.2% of the people who would have repaid are turned away.
-
-**3. Would another model do better?** A little. LightGBM, which is stronger but hard to explain, scored 0.781 against 0.754 for my scorecard. (The measure is AUC: 0.5 is guessing, 1.0 is perfect.) A basic model scored 0.7467, so the main thing the scorecard adds is a clear reason for each decision.
-
-| If the lender approves | Share of approved loans that default | Losses avoided | Good borrowers turned away |
+| If the lender approves | Approved loans that default | Losses avoided | Good customers turned away |
 |---|---:|---:|---:|
 | Everyone | 8.1% | none | 0% |
 | Top 90% | 6.0% | 29% | 8.0% |
-| Top 80% | 4.9% | 47% | 17.2% |
+| **Top 80%** | **4.9%** | **47%** | **17.2%** |
 | Top 70% | 4.1% | 60% | 27.0% |
 
 ![Credit losses fall as the lender approves fewer of the lowest-scoring applicants](figures/lending_policy.png)
 
-## How I built it
+## How much of that is my model?
 
-1. I inspected the data. Each applicant appears once, but more than half of the columns have gaps, mostly details about the person's building. One column said some people had been employed for 365,243 days, about 1,000 years.
-2. I cleaned it. That number was a placeholder, so I marked it as missing. I kept the gaps as their own group, because a missing answer can also say something about risk.
-3. I built a basic model first, to have something to beat.
-4. I added each person's borrowing history from six other tables.
-5. I grouped each characteristic into ranges and measured how risky each range is.
-6. I cut 62 characteristics down to the 32 that were useful and made sense.
-7. I fitted a logistic regression, which weighs up each characteristic, and turned the weights into points.
+Less than I hoped. This is how well each option ranks the same applicants (AUC: 0.5 is a coin toss, 1.0 is perfect):
 
-The [notebook](https://nbviewer.org/github/alvenyuka/Credit-Risk-Scorecard/blob/main/Credit_Risk_Scorecard.ipynb) walks through this with every output shown.
+| Option | AUC |
+|---|---:|
+| Average of the external scores, no model | 0.716 |
+| Simple regression on the application form | 0.747 |
+| **This scorecard** | **0.754** |
+| LightGBM, which cannot give reasons | 0.781 |
+
+The external scores do most of the work. My scorecard adds a little accuracy and, more usefully, a reason for every decision.
+
+## The data was messier than it looked
+
+55,374 people had been "employed" for 1,000 years. It turned out to be a code for having no job, so I marked it as missing. The loan history had negative debts, four currencies, and 17 records updated *after* the application, which could have given the answer away. I rebuilt the model without all of those. It chose the same 32 characteristics and scored the same.
 
 ## Choices I made
 
-- **I built a scorecard instead of using the most accurate model.** The accuracy I gave up is small, and every decline comes with a reason.
-- **Sex and marital status are not used at all.** US lending law does not allow them in credit decisions.
-- **A missing answer gets its own points rather than a guessed value.** Having no credit record can itself say something about risk.
+- **I gave up some accuracy rather than lose the reasons.** LightGBM ranks better, but a declined customer is owed an explanation.
+- **Sex and marital status are left out, not just checked.** US lending law does not allow them.
+- **Safer answers always earn more points, even where the data did not agree.** I merged ranges and dropped 15 characteristics to make that true. Age was one of them.
 
 ## Limits
 
-- Every loan in the data had already been approved. Results on new applicants could differ.
-- The data has no dates, so I could not test it on a later period.
-- The savings assume the lender loses 45% of each defaulted loan and ignore the interest earned on good loans.
-- The strongest signals are external credit scores, and how those are calculated is not published.
-
-<a name="reproduce"></a>
+- Every loan in the data had been approved, so new applicants could behave differently.
+- There are no dates, so I could not test on a later period.
+- The savings assume 45% of each defaulted loan is lost, and ignore the interest earned on good ones.
+- The best education group has only 124 people in it, so the 43.1 points above are shakier than they look.
+- Nobody publishes how the external scores are made. Education and occupation could also hide bias I have not tested for.
 
 ## How to run it
 
@@ -66,13 +68,11 @@ Download the CSV files from [Kaggle](https://www.kaggle.com/competitions/home-cr
 
 ```bash
 pip install -r requirements.txt
-python -m pytest             # runs the tests, no data needed
+python -m pytest             # tests, no data needed
 python src/run_pipeline.py   # builds and tests the scorecard, 15 to 20 minutes
 ```
 
-## Where things are
-
-Start with `Credit_Risk_Scorecard.ipynb`. The code is in `src/`, the results are in `outputs/`, and my weekly build log is in `notes/`. For the full method (WoE, IV, KS, calibration), see the [technical notes](docs/TECHNICAL_NOTES.md).
+The [technical notes](docs/TECHNICAL_NOTES.md) cover the method, the validation findings and the bugs I fixed. My weekly build log is in [`notes/`](notes/README.md).
 
 ## License
 

@@ -13,7 +13,7 @@ Feature choices:
   are more comparable across applicants than raw amounts, which are skewed and
   scale with income.
 - EXT_SOURCE_1/2/3 are external scores from an undisclosed third-party source
-  (timing assumed; see docs/METHODOLOGY.md Known Limitations).
+  (timing assumed; see the Limits in docs/TECHNICAL_NOTES.md).
   Their missingness is informative, so the per-row mean, spread and count of
   present values are kept as features rather than imputed away.
 """

@@ -2,7 +2,7 @@
 
 A number typed into a README can drift from the code silently; a number read
 from a file the code writes cannot. The rule that goes with this module: the
-README and METHODOLOGY quote this file (and outputs/business_impact.json), and
+README and docs/TECHNICAL_NOTES.md quote this file (and outputs/business_impact.json), and
 nothing else.
 
 Provenance is recorded alongside the metrics: the commit, whether the data was

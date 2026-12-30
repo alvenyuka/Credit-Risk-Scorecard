@@ -11,9 +11,11 @@ tag is created when the pull request that carries it is merged.
 
 ### Changed
 
-- `README.md` is a short plain-English front page. The previous README is now `docs/TECHNICAL_NOTES.md`.
-- The notebook opens by inspecting and cleaning the raw table, with a table of what was found, what was done and
-  why. It is shorter: 198 cells instead of 279. No model figure changes.
+- `README.md` is a short front page built around one declined applicant.
+- The notebook is rewritten: 44 cells instead of 279. It starts by inspecting the raw tables, including the credit
+  history, and rebuilds the model without the odd rows to show they do not change it. No model figure changes.
+- `docs/TECHNICAL_NOTES.md` replaces `METHODOLOGY.md` and `VALIDATION_REPORT.md`, which repeated each other.
+- The average external score, with no model, is now reported as the first thing to beat (AUC 0.716).
 - All charts are in `figures/`; the separate `figs/` folder is gone.
 
 ## [1.1.0] - 2026-10-24
