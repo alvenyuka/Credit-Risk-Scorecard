@@ -404,6 +404,14 @@ def test_selection_gates():
     assert METRICS["all_coefficients_negative"] is True
     assert_readme_says(f"This leaves {METRICS['n_features_kept']}, and every remaining coefficient is negative")
     assert METRICS["n_numeric_features_monotonic_woe"] == METRICS["n_numeric_features_kept"]
+    # The same steps on the front page
+    front_page = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"that gave {METRICS['n_candidate_features']} characteristics" in front_page
+    assert f"bad ({METRICS['n_after_iv_screen']} left)" in front_page
+    assert f"copy another one ({METRICS['n_after_correlation_gate']} left)" in front_page
+    assert f"safer people ({METRICS['n_features_kept']} left)" in front_page
+    assert f"lowest-scoring tenth, {METRICS['default_rate_lowest_decile']:.1%} defaulted" in front_page
+    assert f"Of the highest, {METRICS['default_rate_highest_decile']:.1%} did" in front_page
 
 
 def test_example_decline_reasons():

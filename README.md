@@ -46,23 +46,35 @@ Less than I hoped. This is how well each option ranks the same applicants (AUC: 
 
 The external scores do most of the work. My scorecard adds a little accuracy and, more usefully, reasons that anyone can add up.
 
-## The data was messier than it looked
+## How I built it
 
-55,374 people had been "employed" for 1,000 years. It turned out to be a code for having no job, so I marked it as missing. The loan history had negative debts, four currencies, and 17 records updated *after* the application, which could have given the answer away. I rebuilt the model with all of those removed or marked missing. It chose the same 32 characteristics and scored the same.
+1. **Inspected the data.** It was messier than it looked. 55,374 people had been "employed" for 1,000 years. It turned out to be a code for having no job, so I marked it as missing. The loan history had negative debts, four currencies, and 17 records updated *after* the application, which could have given the answer away. I left those in at first and tested them in step 7.
+2. **Added each person's history.** Six more tables hold past loans and payments, with many rows per person. I rolled each one up to a single row, such as how late someone usually pays. Together with the application itself, that gave 62 characteristics to choose from.
+3. **Set aside 20% of the applicants.** No model learned from them.
+4. **Grouped the answers into ranges.** Each range gets a number for how safe it is, called Weight of Evidence: above zero is safer than average, below zero is riskier. For numbers, where the risk zigzagged from one range to the next, I merged neighbours until it moved one way.
+5. **Cut the 62 down to 32.** A characteristic had to separate good customers from bad (53 left), not copy another one (47 left), and give more points to safer people (32 left).
+6. **Turned the model into points.** The model is a logistic regression, which adds up a weight for each answer. I wrote it from scratch to be sure I understood it, and its predictions match a standard library's almost exactly. At 600 points, about 20 people repay for every 1 who defaults, and every 40 points doubles that.
+7. **Checked the result.** Of the lowest-scoring tenth, 26.4% defaulted. Of the highest, 1.3% did. I also rebuilt everything with the odd loan records removed or marked missing. It chose the same 32 characteristics and scored the same, so the published model still includes them.
+
+This is what can move a score most, and how one external score (`EXT_SOURCE` in the chart) turns into points:
+
+![Left, the ten characteristics that can move a score most, led by two external scores. Right, the points for each range of the third external score, rising from negative to positive, with a small loss when the score is missing](figures/points_by_bin.png)
 
 ## Choices I made
 
 - **I gave up some accuracy rather than lose the points table.** LightGBM ranks better, but a declined customer is owed a reason they can follow.
 - **Sex and marital status are not in the model.** US lending law (Regulation B) does not allow them in a credit decision.
-- **Points move one way as a number rises, instead of following every bump in the data.** I merged ranges to get there, and a few safer groups lose points for it. I also dropped 15 characteristics whose points came out backwards, including age.
+- **Points move one way as a number rises, instead of following every bump in the data.** A few safer groups lose points for it. I also dropped 15 characteristics, including age, because their points came out backwards.
 
 ## Limits
 
 - Every loan in the data had been approved, so new applicants could behave differently.
+- No model learned from the test applicants, but I compared models on them, took the score cut-offs from them, and had seen their results when I set one of the filters. Expect new data to do slightly worse.
 - There are no dates, so I could not test on a later period.
 - The savings count losses on bad loans only, not the interest earned on good ones. The chart assumes the lender loses 45% of every defaulted loan (the "LGD" in its title). A different share would change the amounts, not the percentages.
 - The 43.1 points for education are measured against a group of only 124 people. Against higher education it would be 14.9, and would not make the top three reasons.
-- Nobody publishes how the external scores are made. Education and occupation could also hide bias I have not tested for.
+- Nobody publishes how the external scores are made, or says when they were obtained. If that was after the loan decision, these results are too good.
+- Education and occupation could hide bias I have not tested for.
 
 <a name="reproduce"></a>
 
